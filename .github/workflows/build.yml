@@ -22,6 +22,12 @@ jobs:
       - name: Generate BBModels from JAR
         run: python convert_fa.py
 
+      - name: Upload BBModels
+        uses: actions/upload-artifact@v4
+        with:
+          name: fantasy-armor-bbmodels
+          path: output/
+
       - name: Finalize CraftEngine Pack
         if: hashFiles('armors.zip') != ''
         run: python finalize_pack.py
