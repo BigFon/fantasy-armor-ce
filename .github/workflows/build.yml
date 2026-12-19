@@ -1,4 +1,4 @@
-name: Build FantasyArmor BBModels
+name: Build CraftEngine FantasyArmor
 
 on:
   push:
@@ -16,11 +16,19 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Run converter
+      - name: Install dependencies
+        run: pip install pyyaml
+
+      - name: Generate BBModels from JAR
         run: python convert_fa.py
 
-      - name: Upload converted archive
+      - name: Finalize CraftEngine Pack
+        if: hashFiles('armors.zip') != ''
+        run: python finalize_pack.py
+
+      - name: Upload Ready CraftEngine Pack
+        if: hashFiles('armors.zip') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: fantasy-armor-bbmodels
-          path: output/
+          name: craftengine-fantasy-armor-ready
+          path: final_pack/
