@@ -23,13 +23,17 @@ BONE_MAP = {
     "armorLeftBoot": "left_foot",
 }
 
-
 def get_png_size(data: bytes):
   if len(data) >= 24 and data[:8] == b"\x89PNG\r\n\x1a\n":
     w, h = struct.unpack(">LL", data[16:24])
     return int(w), int(h)
   return 64, 64
 
+def flip_pivot(p):
+  return [-p[0], p[1], p[2]]
+
+def flip_rot(r):
+  return [r[0], -r[1], -r[2]]
 
 def convert_geo_to_bbmodel(set_name: str, geo_data: dict, tex_bytes: bytes):
   geo_list = geo_data.get("minecraft:geometry", [])
@@ -54,14 +58,18 @@ def convert_geo_to_bbmodel(set_name: str, geo_data: dict, tex_bytes: bytes):
 
     bone_uuid = str(uuid.uuid4())
     children = []
+    bone_pivot = bone.get("pivot", [0, 0, 0])
 
     for idx, cube in enumerate(bone.get("cubes", [])):
       c_uuid = str(uuid.uuid4())
       origin = cube.get("origin", [0, 0, 0])
       size = cube.get("size", [0, 0, 0])
-      # Перевод координат из Bedrock geo.json в формат Blockbench
+
       bb_from = [-(origin[0] + size[0]), origin[1], origin[2]]
       bb_to = [-origin[0], origin[1] + size[1], origin[2] + size[2]]
+
+      cube_pivot = flip_pivot(cube.get("pivot", bone_pivot))
+      cube_rot = flip_rot(cube.get("rotation", [0, 0, 0]))
 
       uv = cube.get("uv", [0, 0])
       faces = {}
@@ -97,8 +105,8 @@ def convert_geo_to_bbmodel(set_name: str, geo_data: dict, tex_bytes: bytes):
           "autouv": 0,
           "color": 0,
           "inflate": cube.get("inflate", 0),
-          "origin": cube.get("pivot", bone.get("pivot", [0, 0, 0])),
-          "rotation": cube.get("rotation", [0, 0, 0]),
+          "origin": cube_pivot,
+          "rotation": cube_rot,
           "faces": faces,
           "type": "cube",
           "uuid": c_uuid,
@@ -108,8 +116,8 @@ def convert_geo_to_bbmodel(set_name: str, geo_data: dict, tex_bytes: bytes):
 
     bone_entries[raw_name] = {
         "name": mapped_name,
-        "origin": bone.get("pivot", [0, 0, 0]),
-        "rotation": bone.get("rotation", [0, 0, 0]),
+        "origin": flip_pivot(bone_pivot),
+        "rotation": flip_rot(bone.get("rotation", [0, 0, 0])),
         "bedrock_binding": "",
         "color": 0,
         "uuid": bone_uuid,
@@ -123,7 +131,6 @@ def convert_geo_to_bbmodel(set_name: str, geo_data: dict, tex_bytes: bytes):
         "children": children,
     }
 
-  # Сборка дерева outliner
   root_outliner = []
   for raw_name, entry in bone_entries.items():
     p_name = entry.pop("parent")
@@ -192,7 +199,6 @@ def convert_geo_to_bbmodel(set_name: str, geo_data: dict, tex_bytes: bytes):
       ],
   }
 
-
 def main():
   jars = glob.glob("**/*.jar", recursive=True)
   if not jars:
@@ -210,12 +216,11 @@ def main():
     ]
 
     for geo_path in sorted(geo_files):
-      base = os.path.basename(geo_path)  # например hero_armor.geo.json
+      base = os.path.basename(geo_path)
       set_name = base.replace("_armor.geo.json", "")
       tex_path = f"assets/fantasy_armor/textures/armor/{set_name}_armor.png"
 
       if tex_path not in names:
-        print(f"Пропуск {set_name}: не найдена текстура {tex_path}")
         continue
 
       geo_data = json.loads(zf.read(geo_path).decode("utf-8"))
@@ -226,9 +231,7 @@ def main():
         out_file = f"output/bbmodels/{set_name}.bbmodel"
         with open(out_file, "w", encoding="utf-8") as f:
           json.dump(bbmodel, f, ensure_ascii=False, indent=2)
-        print(f"Собран: {out_file}")
 
-    # Выгружаем все 2D-иконки предметов и конфиги характеристик/переводов
     for n in names:
       if n.startswith("assets/fantasy_armor/textures/item/") and n.endswith(".png"):
         with open(f"output/item_icons/{os.path.basename(n)}", "wb") as f:
@@ -236,7 +239,6 @@ def main():
       elif n in ("armor_defaults.json", "assets/fantasy_armor/lang/ru_ru.json", "assets/fantasy_armor/lang/en_us.json"):
         with open(f"output/meta/{os.path.basename(n)}", "wb") as f:
           f.write(zf.read(n))
-
 
 if __name__ == "__main__":
   main()
