@@ -29,12 +29,6 @@ def get_png_size(data: bytes):
     return int(w), int(h)
   return 64, 64
 
-def flip_pivot(p):
-  return [-p[0], p[1], p[2]]
-
-def flip_rot(r):
-  return [r[0], -r[1], -r[2]]
-
 def convert_geo_to_bbmodel(set_name: str, geo_data: dict, tex_bytes: bytes):
   geo_list = geo_data.get("minecraft:geometry", [])
   if not geo_list:
@@ -65,11 +59,11 @@ def convert_geo_to_bbmodel(set_name: str, geo_data: dict, tex_bytes: bytes):
       origin = cube.get("origin", [0, 0, 0])
       size = cube.get("size", [0, 0, 0])
 
-      bb_from = [-(origin[0] + size[0]), origin[1], origin[2]]
-      bb_to = [-origin[0], origin[1] + size[1], origin[2] + size[2]]
+      bb_from = [origin[0], origin[1], origin[2]]
+      bb_to = [origin[0] + size[0], origin[1] + size[1], origin[2] + size[2]]
 
-      cube_pivot = flip_pivot(cube.get("pivot", bone_pivot))
-      cube_rot = flip_rot(cube.get("rotation", [0, 0, 0]))
+      cube_pivot = cube.get("pivot", bone_pivot)
+      cube_rot = cube.get("rotation", [0, 0, 0])
 
       uv = cube.get("uv", [0, 0])
       faces = {}
@@ -116,8 +110,8 @@ def convert_geo_to_bbmodel(set_name: str, geo_data: dict, tex_bytes: bytes):
 
     bone_entries[raw_name] = {
         "name": mapped_name,
-        "origin": flip_pivot(bone_pivot),
-        "rotation": flip_rot(bone.get("rotation", [0, 0, 0])),
+        "origin": bone_pivot,
+        "rotation": bone.get("rotation", [0, 0, 0]),
         "bedrock_binding": "",
         "color": 0,
         "uuid": bone_uuid,
