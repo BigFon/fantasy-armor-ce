@@ -154,7 +154,7 @@ def convert_geo_to_bbmodel(set_name: str, geo_data: dict, tex_bytes: bytes):
       },
       "name": set_name,
       "model_identifier": f"geometry.{set_name}",
-      "visible_box":,
+      "visible_box": [],
       "variable_placeholders": "",
       "variable_placeholder_buttons": [],
       "timeline_setups": [],
