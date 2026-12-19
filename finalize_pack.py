@@ -1,8 +1,8 @@
+import glob
 import json
 import os
-import re
+import shutil
 import zipfile
-import glob
 import yaml
 
 PIECE_MAP = {
@@ -31,7 +31,6 @@ def load_jar_data(jar_path: str):
   return ru_lang, defaults, icons
 
 def extract_stats(defaults: dict, set_name: str, mod_part: str):
-  # Поиск характеристик сета и части в armor_defaults.json
   set_data = defaults.get(set_name) or defaults.get(f"{set_name}_armor") or {}
   if not isinstance(set_data, dict):
     return {}
@@ -45,6 +44,21 @@ def extract_stats(defaults: dict, set_name: str, mod_part: str):
       stats[key] = part_data[key]
   return stats
 
+def install_1_21_11_shaders(base_dir: str):
+  rp_dir = os.path.join(base_dir, "resourcepack")
+  target_shaders = os.path.join(rp_dir, "assets", "minecraft", "shaders")
+  os.makedirs(target_shaders, exist_ok=True)
+
+  # 1. Копируем базовые include-библиотеки и core-шейдеры из 1_21_6
+  ov_base = os.path.join(rp_dir, "armor3d_shader_overlay_1_21_6", "assets", "minecraft", "shaders")
+  if os.path.exists(ov_base):
+    shutil.copytree(ov_base, target_shaders, dirs_exist_ok=True)
+
+  # 2. Перезаписываем entity.fsh / entity.vsh версией под Minecraft 1.21.11 (26_1)
+  ov_26_1 = os.path.join(rp_dir, "armor3d_shader_overlay_26_1", "assets", "minecraft", "shaders")
+  if os.path.exists(ov_26_1):
+    shutil.copytree(ov_26_1, target_shaders, dirs_exist_ok=True)
+
 def main():
   jars = glob.glob("**/*.jar", recursive=True)
   if not jars:
@@ -53,10 +67,15 @@ def main():
     raise FileNotFoundError("Загрузите armors.zip от CraftEngine Toolbox в корень репозитория!")
 
   ru_lang, defaults, icons = load_jar_data(jars[0])
+  if os.path.exists("final_pack"):
+    shutil.rmtree("final_pack")
   os.makedirs("final_pack", exist_ok=True)
 
   with zipfile.ZipFile("armors.zip", "r") as zin:
     zin.extractall("final_pack")
+
+  # Автоматически подключаем шейдеры 3D-брони под 1.21.11
+  install_1_21_11_shaders("final_pack")
 
   yml_path = os.path.join("final_pack", "configuration", "item_generated.yml")
   with open(yml_path, "r", encoding="utf-8") as f:
@@ -84,17 +103,15 @@ def main():
       continue
 
     set_name = raw_id[: -(len(matched_suffix) + 1)]
-    mod_part, slot_name, dur_mult = PIECE_MAP[matched_suffix]
+    mod_part, slot_name, _ = PIECE_MAP[matched_suffix]
     mod_item_key = f"{set_name}_{mod_part}"
 
-    # 1. Русское название из мода
     lang_key = f"item.fantasy_armor.{mod_item_key}"
     ru_name = ru_lang.get(lang_key)
     data_sec = item_cfg.setdefault("data", {})
     if ru_name:
       data_sec["item_name"] = f"<!i>{ru_name}"
 
-    # 2. Характеристики защиты и прочности из armor_defaults.json
     stats = extract_stats(defaults, set_name, mod_part)
     durability = stats.get("durability") or stats.get("max_damage")
     if durability:
@@ -125,7 +142,6 @@ def main():
     if modifiers:
       data_sec["attribute_modifiers"] = modifiers
 
-    # 3. 2D-иконка из мода (для частей без 3D-модели предмета, т.е. нагрудник/поножи/ботинки)
     icon_filename = f"{mod_item_key}.png"
     if icon_filename in icons and "item_model" not in item_cfg:
       with open(os.path.join(icon_tex_dir, icon_filename), "wb") as f:
@@ -147,7 +163,7 @@ def main():
   with open(yml_path, "w", encoding="utf-8") as f:
     yaml.safe_dump(config, f, allow_unicode=True, sort_keys=False)
 
-  print("Готово! Финальный пак собран в папке final_pack/")
+  print("Готово! Финальный пак с шейдерами 1.21.11 собран в final_pack/")
 
 if __name__ == "__main__":
   main()
